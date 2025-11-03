@@ -27,9 +27,10 @@ class RuleBasedDecisionExtractor:
     基于规则的 Decision 提取器
     
     核心逻辑：
-    1. 如果有 \n\n，提取最后一段
-    2. 否则提取最后一句
-    3. 基于多种模式计算置信度
+    1. 优先查找包含"意图动词+行动动词"模式的文本
+    2. 如果没找到，再判断是否有 \n\n，提取最后一段
+    3. 否则提取最后一句
+    4. 基于多种模式计算置信度
     """
     
     # 意图动词模式（中英文）
@@ -114,24 +115,28 @@ class RuleBasedDecisionExtractor:
         主提取方法
         
         核心逻辑：
-        1. 检查是否有 \n\n
-        2. 有则提取最后一段，无则提取最后一句
-        3. 基于模式计算置信度
+        1. 优先查找包含"意图动词+行动动词"模式的文本
+        2. 如果没找到，检查是否有 \n\n
+        3. 有则提取最后一段，无则提取最后一句
+        4. 基于模式计算置信度
         """
         if not thinking or len(thinking.strip()) < 5:
             return None
         
         thinking = thinking.strip()
         
-        # Step 1: 提取候选文本
+        # Step 1: 优先尝试提取意图+行动模式
+        candidate_text, analysis_text, source = self._extract_intent_action_pattern(thinking)
         has_para_break = '\n\n' in thinking
         
-        if has_para_break:
-            candidate_text, analysis_text = self._extract_last_paragraph(thinking)
-            source = 'last_paragraph'
-        else:
-            candidate_text, analysis_text = self._extract_last_sentence(thinking)
-            source = 'last_sentence'
+        # Step 2: 如果没找到意图+行动模式，使用原来的段落/句子逻辑
+        if not candidate_text:
+            if has_para_break:
+                candidate_text, analysis_text = self._extract_last_paragraph(thinking)
+                source = 'last_paragraph'
+            else:
+                candidate_text, analysis_text = self._extract_last_sentence(thinking)
+                source = 'last_sentence'
         
         if not candidate_text:
             return None
@@ -159,6 +164,38 @@ class RuleBasedDecisionExtractor:
             has_paragraph_break=has_para_break,
             extraction_source=source
         )
+    
+    def _extract_intent_action_pattern(self, thinking: str) -> Tuple[Optional[str], str, str]:
+        """
+        优先提取包含"意图动词+行动动词"模式的文本
+        
+        返回: (candidate_text, analysis_text, source)
+        """
+        # 先尝试按段落查找
+        if '\n\n' in thinking:
+            paragraphs = thinking.split('\n\n')
+            paragraphs = [p.strip() for p in paragraphs if p.strip()]
+            
+            # 从后往前查找包含意图+行动的段落
+            for i in range(len(paragraphs) - 1, -1, -1):
+                para = paragraphs[i]
+                if self.intent_regex.search(para) and self.action_regex.search(para):
+                    analysis = '\n\n'.join(paragraphs[:i])
+                    return para, analysis, 'intent_action_paragraph'
+        
+        # 如果段落级别没找到，尝试按句子查找
+        sentences = re.split(r'[。.！!？?]\s*', thinking)
+        sentences = [s.strip() for s in sentences if s.strip()]
+        
+        # 从后往前查找包含意图+行动的句子
+        for i in range(len(sentences) - 1, -1, -1):
+            sent = sentences[i]
+            if self.intent_regex.search(sent) and self.action_regex.search(sent):
+                analysis = '。'.join(sentences[:i])
+                return sent, analysis, 'intent_action_sentence'
+        
+        # 没找到符合条件的
+        return None, "", ""
     
     def _extract_last_paragraph(self, thinking: str) -> Tuple[str, str]:
         """提取最后一段"""
@@ -541,6 +578,7 @@ class HybridDecisionExtractor:
 
 
 # ================ 以下是 RuleBasedDecisionExtractor 的具体实现 ================
+# 注意：这是重复的类定义，已在上面定义过，建议删除或合并
 
 class RuleBasedDecisionExtractor:
     """规则提取器实现"""
@@ -623,15 +661,18 @@ class RuleBasedDecisionExtractor:
         
         thinking = thinking.strip()
         
-        # 检查段落分隔
+        # Step 1: 优先尝试提取意图+行动模式
+        candidate_text, analysis_text, source = self._extract_intent_action_pattern(thinking)
         has_para_break = '\n\n' in thinking
         
-        if has_para_break:
-            candidate_text, analysis_text = self._extract_last_paragraph(thinking)
-            source = 'last_paragraph'
-        else:
-            candidate_text, analysis_text = self._extract_last_sentence(thinking)
-            source = 'last_sentence'
+        # Step 2: 如果没找到意图+行动模式，使用原来的段落/句子逻辑
+        if not candidate_text:
+            if has_para_break:
+                candidate_text, analysis_text = self._extract_last_paragraph(thinking)
+                source = 'last_paragraph'
+            else:
+                candidate_text, analysis_text = self._extract_last_sentence(thinking)
+                source = 'last_sentence'
         
         if not candidate_text:
             return None
@@ -658,6 +699,38 @@ class RuleBasedDecisionExtractor:
             has_paragraph_break=has_para_break,
             extraction_source=source
         )
+    
+    def _extract_intent_action_pattern(self, thinking: str) -> Tuple[Optional[str], str, str]:
+        """
+        优先提取包含"意图动词+行动动词"模式的文本
+        
+        返回: (candidate_text, analysis_text, source)
+        """
+        # 先尝试按段落查找
+        if '\n\n' in thinking:
+            paragraphs = thinking.split('\n\n')
+            paragraphs = [p.strip() for p in paragraphs if p.strip()]
+            
+            # 从后往前查找包含意图+行动的段落
+            for i in range(len(paragraphs) - 1, -1, -1):
+                para = paragraphs[i]
+                if self.intent_regex.search(para) and self.action_regex.search(para):
+                    analysis = '\n\n'.join(paragraphs[:i])
+                    return para, analysis, 'intent_action_paragraph'
+        
+        # 如果段落级别没找到，尝试按句子查找
+        sentences = re.split(r'[。.！!？?]\s*', thinking)
+        sentences = [s.strip() for s in sentences if s.strip()]
+        
+        # 从后往前查找包含意图+行动的句子
+        for i in range(len(sentences) - 1, -1, -1):
+            sent = sentences[i]
+            if self.intent_regex.search(sent) and self.action_regex.search(sent):
+                analysis = '。'.join(sentences[:i])
+                return sent, analysis, 'intent_action_sentence'
+        
+        # 没找到符合条件的
+        return None, "", ""
     
     def _extract_last_paragraph(self, thinking: str) -> Tuple[str, str]:
         paragraphs = thinking.split('\n\n')

@@ -151,7 +151,7 @@ def test_with_real_trace():
     """使用真实 trace 文件测试"""
     extractor = HybridDecisionExtractor()
     
-    trace_file = 'cursor_trace_10d51e20-b7e3-4b5b-94de-9a75503a7b63_20251029_201519.json'
+    trace_file = 'I:\\agentic-coding-proj\\rate-your-agent\\examples\\cursor_trace_Adjust_visibility_rules_for_PersonaEffectActor_20251103_193744.json'
     
     print("\n" + "=" * 100)
     print(f"处理真实 trace 文件: {trace_file}")
@@ -180,7 +180,7 @@ def analyze_pattern_distribution():
     """分析模式分布"""
     extractor = HybridDecisionExtractor()
     
-    trace_file = 'cursor_trace_10d51e20-b7e3-4b5b-94de-9a75503a7b63_20251029_201519.json'
+    trace_file = 'I:\\agentic-coding-proj\\rate-your-agent\\examples\\cursor_trace_Adjust_visibility_rules_for_PersonaEffectActor_20251103_193744.json'
     
     result = extractor.process_trace_file(trace_file, use_llm=False)
     

@@ -3,3 +3,4 @@
 # explicitly add all json files back
 !cursor_trace_*.json
 !cursor_composers_list_*.txt
+!docs/
