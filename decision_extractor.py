@@ -7,6 +7,19 @@ import json
 from typing import Optional, Dict, List, Tuple
 from dataclasses import dataclass, asdict
 
+# 导入配置
+from decision_extractor_config import (
+    INTENT_PATTERNS,
+    ACTION_PATTERNS,
+    CONCRETE_OBJECT_PATTERNS,
+    PENALTY_PATTERNS,
+    CONFIDENCE_THRESHOLD,
+    CONFIDENCE_WEIGHTS,
+    SENTENCE_SPLIT_PATTERNS,
+    PRIORITY_EXTRACTION_PATTERNS,
+    CONFIG_VERSION
+)
+
 
 @dataclass
 class DecisionExtraction:
@@ -31,6 +44,8 @@ class RuleBasedDecisionExtractor:
     2. 如果没找到，再判断是否有 \n\n，提取最后一段
     3. 否则提取最后一句
     4. 基于多种模式计算置信度
+    
+    配置从decision_extractor_config.py导入
     """
     
     # 意图动词模式（中英文）
@@ -43,6 +58,40 @@ class RuleBasedDecisionExtractor:
             r'首先',
             r'接下来',
             r'然后',
+            r'我想',
+            r'我打算',
+            r'我将',
+            r'我会',
+            r'我先',
+            r'我要',
+            r'试试',
+            r'尝试',
+            r'开始',
+            r'准备',
+            r'现在',
+            r'立即',
+            r'马上',
+            r'下一步',
+            r'此外',
+            r'另外',
+            r'还需要',
+            r'还要',
+            r'再',
+            r'继续',
+            r'让我再',  # "让我再..."明确的继续意图
+            # 隐式意图（无主语）
+            r'^需要',  # "需要重启 clangd"
+            r'^应该',  # "应该先..."
+            r'^可以',  # "可以尝试..."
+            r'^最好',  # "最好的方法是..."
+            r'^建议',  # "建议添加..."
+            r'^不妨',  # "不妨试试..."
+            # 第三人称意图
+            r'用户需要',  # "用户需要重启"
+            r'需要用户',  # "需要用户..."
+            r'必须',      # "必须添加"
+            r'应当',      # "应当设置"
+            r'最好的方法是',  # "最好的方法是..."
         ],
         'english': [
             r'I need to',
@@ -53,19 +102,67 @@ class RuleBasedDecisionExtractor:
             r'First',
             r'Next',
             r'Then',
+            r'I will',
+            r"I'll",
+            r'I can',
+            r'I must',
+            r'We should',
+            r'We need to',
+            r'We can',
+            r'Start by',
+            r'Begin by',
+            r'Try to',
+            r'Attempt to',
+            r'Going to',
+            r'Additionally',
+            r'Furthermore',
+            r'Also',
+            r'Immediately',
+            r'Right now',
+            r'Continue to',
+            # 隐式意图（无主语）
+            r'^Need to',  # "Need to restart..."
+            r'^Should',  # "Should try..."
+            r'^Can',  # "Can use..."
+            r'^Best',  # "Best approach is..."
+            r'^Better to',  # "Better to..."
+            r'^Recommend',  # "Recommend adding..."
         ]
     }
     
     # 行动动词模式（中英文）
     ACTION_PATTERNS = {
         'chinese': [
-            r'读取|查看|检查',
-            r'搜索|查找',
+            r'读取|查看|检查|看看',
+            r'搜索|查找|找到',
             r'修改|更新|改',
             r'分析|理解',
             r'创建|新建',
-            r'总结|归纳',
+            r'总结|归纳|统计|整理',  # 新增：整理
             r'继续查找',
+            r'运行|执行|调用',
+            r'调试|测试|验证|确认',
+            r'提取|获取|筛选|过滤',
+            r'添加|插入|删除|移除|替换',
+            r'打印|输出|显示|展示',
+            r'探索|研究|观察|监听',
+            r'列举|枚举|遍历|扫描|列出',  # 新增：列出
+            r'比较|对比',
+            r'完成|实现|实施',
+            r'修正|修复|解决',
+            r'告诉|通知|解释|说明',
+            r'使用|应用|采用|用',
+            r'配置|设置|调整',
+            r'重启|重新加载|刷新',
+            r'清理|清除|清空',
+            r'保存|写入|记录',
+            r'加载|导入|引入',
+            r'优化|改进|提升',
+            r'抑制|禁用|启用',
+            r'尝试|试试|试验',  # 新增：尝试
+            r'推送|提交|拉取',  # 新增：git相关
+            r'减少|增加|调整',  # 新增：调整性动作
+            r'解析|编译|构建',  # 新增：技术性动作
         ],
         'english': [
             r'read|check|view|examine',
@@ -74,34 +171,201 @@ class RuleBasedDecisionExtractor:
             r'analyze|understand|figure out',
             r'create|make|build',
             r'summarize',
+            r'run|execute|call|invoke',
+            r'debug|test|verify|validate|confirm',
+            r'extract|fetch|filter|get|obtain|retrieve',
+            r'add|insert|delete|remove|replace|append',
+            r'print|output|display|show|render',
+            r'explore|investigate|observe|monitor|trace|track',
+            r'list|enumerate|iterate|scan',
+            r'compare',
+            r'complete|finish|implement',
+            r'fix|repair|resolve|solve',
+            r'tell|notify|explain|describe',
+            r'use|apply|utilize',
+            r'configure|set|setup|adjust',
+            r'restart|reload|refresh',
+            r'clean|clear|cleanup',
+            r'save|write|store|record',
+            r'load|import|include',
+            r'optimize|improve|enhance',
         ]
     }
     
     # 具体对象模式
     CONCRETE_OBJECT_PATTERNS = [
-        r'\w+\.(?:py|lua|cpp|h|hpp|json|md|txt|js|ts)',  # 文件名
+        r'\w+\.(?:py|lua|cpp|h|hpp|json|md|txt|js|ts|tsx|jsx|yaml|yml|xml|cs|java|go|rs)',  # 文件名
         r'`[^`]+`',                                        # 反引号内容
         r'\w+Manager',                                     # Manager类
         r'\w+Controller',                                  # Controller类
-        r'\w+\(',                                         # 函数调用
-        r'配置表|数据表|映射表',                           # 配置相关（中文）
-        r'config|table|mapping',                          # 配置相关（英文）
+        r'\w+Actor',                                       # Actor类（UE）
+        r'\w+Component',                                   # Component类
+        r'\w+Service',                                     # Service类
+        r'\w+Handler',                                     # Handler类
+        r'\w+Helper',                                      # Helper类
+        r'\w+Utils?',                                      # Utils类
+        r'\w+\(\s*\)',                                     # 函数调用
+        r'\w+函数',                                        # 中文函数名
+        r'\w+变量',                                        # 中文变量名
+        r'\w+参数',                                        # 中文参数名
+        r'\w+属性',                                        # 中文属性名
+        r'配置表|数据表|映射表|字典',                      # 配置相关（中文）
+        r'config|table|mapping|dictionary|struct',        # 配置相关（英文）
+        r'codebase_search|grep|read_file|list_dir|run_terminal_cmd',  # 工具名称
+        r'TODO|FIXME|BUG|ISSUE',                         # 任务标记
+        r'directory|folder|path|file',                    # 文件系统对象
+        r'database|schema|query|index',                   # 数据库对象
+        r'API|endpoint|route|request',                    # API相关
     ]
     
-    # 排除模式（非 decision）
-    EXCLUSION_PATTERNS = [
-        r'^(好的|OK|嗯|啊)[，。\s]',
-        r'^继续思考[\s。$]',
-        r'^继续分析[\s。$]',
-        r'^继续$',
-    ]
+    # 置信度惩罚模式（根据模式严重性应用不同惩罚） - 优化版本
+    PENALTY_PATTERNS = {
+        'pure_acknowledgment': {  # 纯确认语句 - 中等惩罚（降低以减少误杀）
+            'patterns': [
+                r'^(好的|OK|嗯|啊)[，。\s]*$',  # 只有确认词，没有后续内容
+                r'^(好的|OK|嗯|啊)[，。\s]+(?!(现在|接下来|然后|首先|我需要|我应该|让我))',  # 确认词后没有强意图
+                r'^(Okay|Sure|Alright)[,.\s]*$',
+                r'^(Okay|Sure|Alright)[,.\s]+(?!(now|next|then|first|I need|I should|let me))',
+            ],
+            'penalty': 0.2,  # 中等惩罚：从0.4降至0.2，减少对"好的+行动"的误杀
+        },
+        'weak_acknowledgment': {  # 弱确认 - 极低惩罚（确认词+强意图）
+            'patterns': [
+                r'^(好的|OK|嗯|啊)[，。\s]+(现在|接下来|然后|首先|我需要|我应该|让我)',
+                r'^(Okay|Sure|Alright)[,.\s]+(now|next|then|first|I need|I should|let me)',
+                # 扩展：确认词+直接行动动词
+                r'^(好的|OK|好了)[，。\s]+(推送|提交|创建|修改|添加|检查|运行|测试)',
+                r'^(Okay|Sure)[,.\s]+(push|commit|create|modify|add|check|run|test)',
+                # 扩展：完成陈述+新行动模式
+                r'^(好的|OK)[，。\s]+[^，。]{1,50}[。，]+(现在|接下来|然后)?(让我|我需要)',
+                r'^(完美|很好|太好了)[，。！\s]+[^，。]{1,50}[。，]+(现在|接下来|让我|我需要)',
+                # 新增：完成+新行动
+                r'(完成|成功)了.*?[。，]+(现在|接下来|让我|我需要)',
+            ],
+            'penalty': 0.05,  # 极低惩罚：明确的决策信号
+        },
+        'completion_with_action': {  # 完成陈述+新行动 - 极低惩罚
+            'patterns': [
+                r'(已经|已|完成了|添加了|创建了|配置完成|更新了).*?[。！，]+\s*(现在|然后|接下来|需要|让我)',
+                r'(successfully|already|completed).*?[.!,]+\s*(now|next|then|need|let)',
+            ],
+            'penalty': 0.0,  # 无惩罚：这些明确包含新行动，应该被提取
+        },
+        'pure_reflection': {  # 纯反思语句 - 高惩罚
+            'patterns': [
+                r'^继续思考[。\s]*$',  # 只有"继续思考"
+                r'^继续分析[。\s]*$',  # 只有"继续分析"
+                r'^让我继续思考[。\s]*$',  # 无具体对象
+                r'^让我继续分析[。\s]*$',
+                r'^继续$',
+                r'^(Keep|Continue) thinking\s*$',
+                r'^(Keep|Continue) analyzing\s*$',
+            ],
+            'penalty': 0.35,  # 高惩罚：通常不是具体行动
+        },
+        'weak_reflection': {  # 反思+具体对象 - 无惩罚
+            'patterns': [
+                # 让我+各种动词（探索性决策）
+                r'让我(继续)?(思考|分析|看|检查|理解|总结|尝试|试试|运行|创建|列出|整理|查看)',
+                r'让我.*?(问题|方案|方法|逻辑|原因|文档|脚本|代码|文件|目录)',  # 让我+对象
+                r'让我继续(思考|分析).*?(问题|方案|配置|代码|逻辑|原因|如何|为什么)',
+                r'继续(思考|分析)[\s，,]+(.*?)(问题|方案|配置|代码|逻辑|原因)',
+                r'(Let me|Let\'s) (continue )?(think|analyze|check|look at|understand|try|run|create|list|organize)',
+                r'(Let me|Let\'s).*(problem|issue|code|logic|file|directory|script)',
+            ],
+            'penalty': 0.0,  # 无惩罚：这些实际上是明确的探索决策
+        },
+        'pure_description': {  # 纯描述性开头 - 中惩罚
+            'patterns': [
+                r'^(这个|这是|该|此)(?!.*(需要|应该|让我|查找|搜索|分析|检查|获取|显示))',
+                r'^(The |This |That |It |These |Those )(?!.*(need|should|let|search|find|analyze|check|get|show))',
+                r'^(.*)(返回|是|为|就是)(一个|的|了)(.*)[。.]$',
+            ],
+            'penalty': 0.2,  # 中惩罚：缺乏行动意图
+        },
+        'completion_status': {  # 完成状态陈述 - 高惩罚
+            'patterns': [
+                r'已经(成功|完成|添加|创建|修改|更新|配置|设置).*[。了,，]',  # 添加逗号支持
+                r'(成功|完成|添加|创建|修改|配置)(了|好了)',
+                r'(规则|文件|代码|配置)(已经|已)(成功|完成)',  # 增强检测
+                r'(successfully|already) (added|created|modified|configured|completed)',
+                r'(has been|have been) (added|created|modified)',
+            ],
+            'penalty': 0.5,  # 高惩罚：这是过去完成的陈述，不是决策
+        },
+        'justification_explanation': {  # 辩解/解释陈述 - 中高惩罚
+            'patterns': [
+                r'^我的(修改|更改|代码|实现)(只是|仅仅|就是)',
+                r'^(这|这些)(修改|更改|代码)(不会|没有)',
+                r'^(My|The) (modification|change|code) (only|just|simply)',
+                r'^(This|These) (won\'t|will not|doesn\'t|does not)',
+            ],
+            'penalty': 0.35,  # 中高惩罚：这是解释，不是决策
+        },
+        'pure_summary': {  # 纯总结语句 - 低中惩罚
+            'patterns': [
+                r'^总共\d+',
+                r'^一共\d+',
+                r'^共有\d+',
+                r'^总结[：:]',
+                r'^In total',
+                r'^In summary',
+                r'^To summarize',
+            ],
+            'penalty': 0.15,  # 低中惩罚：通常是总结而非决策
+        },
+        'too_short_vague': {  # 过短且模糊 - 低中惩罚
+            'patterns': [
+                # 动态在_calculate_confidence中判断
+                # 只惩罚<15字符且无明确行动词的句子
+            ],
+            'penalty': 0.15,  # 低中惩罚：可能缺乏足够信息
+        },
+        'sentence_fragment': {  # 句子片段 - 中惩罚
+            'patterns': [
+                r'^[，,]',  # 以逗号开头
+                r'^(文件|配置|代码|clangd|函数|变量|参数|方法|类|模块)[，,]',  # 扩展名词列表
+                r'^[a-zA-Z]+\s+(file|config|code|function|method|class)[，,]',  # 英文名词
+            ],
+            'penalty': 0.25,  # 中惩罚：可能是句子片段，缺少上下文
+        },
+    }
     
-    def __init__(self):
+    def __init__(self, use_config_file=True):
+        """
+        Args:
+            use_config_file: 是否使用配置文件（默认True）
+                            False则使用类中定义的模式（向后兼容）
+        """
+        # 选择使用配置文件还是类定义
+        if use_config_file:
+            intent_patterns = INTENT_PATTERNS
+            action_patterns = ACTION_PATTERNS
+            concrete_patterns = CONCRETE_OBJECT_PATTERNS
+            penalty_patterns = PENALTY_PATTERNS
+            self.config_version = CONFIG_VERSION
+        else:
+            intent_patterns = self.INTENT_PATTERNS
+            action_patterns = self.ACTION_PATTERNS
+            concrete_patterns = self.CONCRETE_OBJECT_PATTERNS
+            penalty_patterns = self.PENALTY_PATTERNS
+            self.config_version = 'inline'
+        
         # 编译正则表达式
-        self.intent_regex = self._compile_patterns(self.INTENT_PATTERNS)
-        self.action_regex = self._compile_patterns(self.ACTION_PATTERNS)
-        self.object_regex = re.compile('|'.join(self.CONCRETE_OBJECT_PATTERNS))
-        self.exclusion_regex = re.compile('|'.join(self.EXCLUSION_PATTERNS), re.IGNORECASE)
+        self.intent_regex = self._compile_patterns(intent_patterns)
+        self.action_regex = self._compile_patterns(action_patterns)
+        self.object_regex = re.compile('|'.join(concrete_patterns))
+        
+        # 编译惩罚模式（每个类型单独编译）
+        self.penalty_regexes = {}
+        for category, data in penalty_patterns.items():
+            self.penalty_regexes[category] = {
+                'regex': re.compile('|'.join(data['patterns']), re.IGNORECASE),
+                'penalty': data['penalty']
+            }
+        
+        # 保存阈值
+        self.confidence_threshold = CONFIDENCE_THRESHOLD if use_config_file else 0.25
     
     def _compile_patterns(self, pattern_dict: Dict[str, List[str]]) -> re.Pattern:
         """编译中英文模式"""
@@ -141,19 +405,68 @@ class RuleBasedDecisionExtractor:
         if not candidate_text:
             return None
         
-        # Step 2: 检查排除模式
-        if self.exclusion_regex.search(candidate_text):
-            return None
-        
-        # Step 3: 计算置信度
+        # Step 2: 计算基础置信度
         confidence, matched_patterns = self._calculate_confidence(
             candidate_text, 
             thinking,
             has_para_break
         )
         
+        # Step 3: 应用惩罚（如果匹配负面模式）
+        penalties_applied = []
+        total_penalty = 0.0
+        
+        # 动态判断too_short惩罚
+        if len(candidate_text) < 15:
+            # 特殊豁免："现在/接下来+动词"模式（明确的简短决策）
+            is_now_action = bool(re.search(
+                r'^(现在|接下来|然后)\s*(推送|提交|创建|检查|运行|修改|添加|测试|重启|配置)',
+                candidate_text
+            ))
+            
+            if is_now_action:
+                # 豁免too_short惩罚：这是明确的简短决策
+                pass
+            else:
+                # 检查是否有明确行动词
+                has_clear_action = bool(self.action_regex.search(candidate_text))
+                
+                if not has_clear_action:
+                    # 短且模糊，应用惩罚
+                    total_penalty += 0.15
+                    penalties_applied.append("too_short_vague(-0.15)")
+        
+        # 应用其他惩罚
+        has_completion_with_action = False
+        for category, regex_data in self.penalty_regexes.items():
+            if category == 'too_short_vague':
+                # 已经动态处理，跳过
+                continue
+            
+            if regex_data['regex'].search(candidate_text):
+                penalty = regex_data['penalty']
+                total_penalty += penalty
+                penalties_applied.append(f"{category}(-{penalty:.2f})")
+                
+                if category == 'completion_with_action':
+                    has_completion_with_action = True
+        
+        # 如果匹配了completion_with_action，移除completion_status惩罚（避免重复惩罚）
+        if has_completion_with_action:
+            for i, penalty_str in enumerate(penalties_applied):
+                if penalty_str.startswith('completion_status'):
+                    # 移除这个惩罚
+                    total_penalty -= 0.5  # 减去completion_status的惩罚值
+                    penalties_applied[i] = 'completion_status(-0.50)[removed by completion_with_action]'
+                    break
+        
+        # 应用总惩罚
+        if total_penalty > 0:
+            confidence = max(0.0, confidence - total_penalty)
+            matched_patterns.extend(penalties_applied)
+        
         # Step 4: 低置信度直接返回 None
-        if confidence < 0.3:
+        if confidence < self.confidence_threshold:  # 使用配置的阈值
             return None
         
         return DecisionExtraction(
@@ -171,6 +484,57 @@ class RuleBasedDecisionExtractor:
         
         返回: (candidate_text, analysis_text, source)
         """
+        # 最高优先级："现在/接下来+动词"模式（非常明确的决策）
+        # 示例："现在推送到GitHub"、"接下来检查错误"
+        now_action_pattern = r'(现在|接下来|然后)\s*([需要|推送|提交|创建|检查|运行|修改|添加|测试|重启|配置|验证].*?)(?:[。！]|$)'
+        match = re.search(now_action_pattern, thinking)
+        if match:
+            action_text = match.group(0).strip()
+            # 去除末尾标点
+            action_text = re.sub(r'[。！]+$', '', action_text).strip()
+            if len(action_text) >= 5:  # 至少5个字符
+                analysis = thinking[:match.start()]
+                return action_text, analysis, 'now_action'
+        
+        # 特殊处理："已完成陈述 + 新行动"模式
+        # 示例："好的，我已经创建了文档。现在让我创建总结。"
+        completion_action_pattern = r'(已经|已|完成了|添加了|创建了|配置完成|更新了).*?[。！，：]+\s*(现在|然后|接下来|需要|让我|我需要|我会|我应该|推送|提交|创建|检查)(.+?)(?:[。！]|$)'
+        match = re.search(completion_action_pattern, thinking)
+        if match:
+            full_match = match.group(0)
+            
+            # 优先策略1：提取"让我..."到句号的完整片段
+            letme_match = re.search(r'让我.*?(?:[。！]|$)', full_match)
+            if letme_match:
+                action_part = letme_match.group(0).strip()
+                # 去除末尾标点
+                action_part = re.sub(r'[。！]+$', '', action_part).strip()
+                # 降低长度要求：让我+动词即可，即使很短
+                if len(action_part) >= 4:  # "让我xx"最少4字符
+                    analysis = thinking[:thinking.find(action_part)]
+                    return action_part, analysis, 'completion_action'
+            
+            # 优先策略2：提取"现在..."到句号的完整片段
+            now_match = re.search(r'(现在|接下来|然后).*?(?:[。！]|$)', full_match)
+            if now_match:
+                action_part = now_match.group(0).strip()
+                action_part = re.sub(r'[。！]+$', '', action_part).strip()
+                if len(action_part) > 5:
+                    analysis = thinking[:thinking.find(action_part)]
+                    return action_part, analysis, 'completion_action'
+            
+            # 降级策略：按标点分隔后查找
+            parts = re.split(r'[。！，：]', full_match)
+            for part in reversed(parts):
+                part = part.strip()
+                if len(part) >= 4:  # 降低长度要求
+                    has_intent = bool(self.intent_regex.search(part))
+                    has_action = bool(self.action_regex.search(part))
+                    
+                    if has_intent or has_action:
+                        analysis = thinking[:thinking.find(part)]
+                        return part, analysis, 'completion_action'
+        
         # 先尝试按段落查找
         if '\n\n' in thinking:
             paragraphs = thinking.split('\n\n')
@@ -184,8 +548,35 @@ class RuleBasedDecisionExtractor:
                     return para, analysis, 'intent_action_paragraph'
         
         # 如果段落级别没找到，尝试按句子查找
-        sentences = re.split(r'[。.！!？?]\s*', thinking)
+        # 使用改进的中文分句（不分割反引号内容）
+        # 先临时替换反引号内容
+        backtick_contents = []
+        def replace_backtick(match):
+            backtick_contents.append(match.group(0))
+            return f"__BACKTICK_{len(backtick_contents)-1}__"
+        
+        temp_thinking = re.sub(r'`[^`]+`', replace_backtick, thinking)
+        
+        # 中文分句：在 。！？： 处分句
+        # 注意：冒号后的内容也应该被视为新句子
+        sentences = re.split(r'[。！？：]+', temp_thinking)
         sentences = [s.strip() for s in sentences if s.strip()]
+        
+        # 如果只有一句，尝试英文分句
+        if len(sentences) == 1:
+            sentences = re.split(
+                r'(?<![a-zA-Z0-9])\.(?=\s+[A-Z\u4e00-\u9fff])|[!?](?:\s+|$)', 
+                temp_thinking
+            )
+            sentences = [s.strip() for s in sentences if s.strip()]
+        
+        # 恢复反引号内容
+        def restore_backtick(text):
+            for i, content in enumerate(backtick_contents):
+                text = text.replace(f"__BACKTICK_{i}__", content)
+            return text
+        
+        sentences = [restore_backtick(s) for s in sentences]
         
         # 从后往前查找包含意图+行动的句子
         for i in range(len(sentences) - 1, -1, -1):
@@ -211,16 +602,45 @@ class RuleBasedDecisionExtractor:
         return last_para, analysis
     
     def _extract_last_sentence(self, thinking: str) -> Tuple[str, str]:
-        """提取最后一句（支持中英文分句）"""
-        # 中英文句子分隔符
-        sentences = re.split(r'[。.！!？?]\s*', thinking)
+        """提取最后一句（支持中英文分句，避免在缩写和文件名处分句）"""
+        # 改进的句子分隔：
+        # 1. 中文句号：[。！？] 后面可选空格
+        # 2. 英文句号：确保不在单词、数字、文件扩展名中间
+        # 3. 不分割反引号内的内容
+        
+        # 先处理反引号内的内容，临时替换
+        backtick_contents = []
+        def replace_backtick(match):
+            backtick_contents.append(match.group(0))
+            return f"__BACKTICK_{len(backtick_contents)-1}__"
+        
+        temp_thinking = re.sub(r'`[^`]+`', replace_backtick, thinking)
+        
+        # 中文分句：在 。！？： 处分句，但要确保不在反引号内
+        # 注意：冒号后的内容也应该被视为新句子
+        sentences = re.split(r'[。！？：]+', temp_thinking)
         sentences = [s.strip() for s in sentences if s.strip()]
+        
+        # 如果只有一句，尝试英文分句
+        if len(sentences) == 1:
+            # 英文分句：在 . ! ? 处分句，但避免文件扩展名、缩写
+            sentences = re.split(
+                r'(?<![a-zA-Z0-9])\.(?=\s+[A-Z\u4e00-\u9fff])|[!?](?:\s+|$)', 
+                temp_thinking
+            )
+            sentences = [s.strip() for s in sentences if s.strip()]
         
         if not sentences:
             return None, ""
         
-        last_sent = sentences[-1]
-        analysis = '。'.join(sentences[:-1])
+        # 恢复反引号内容
+        def restore_backtick(text):
+            for i, content in enumerate(backtick_contents):
+                text = text.replace(f"__BACKTICK_{i}__", content)
+            return text
+        
+        last_sent = restore_backtick(sentences[-1])
+        analysis = '。'.join(restore_backtick(s) for s in sentences[:-1])
         
         return last_sent, analysis
     
@@ -512,35 +932,62 @@ class HybridDecisionExtractor:
             if item.get('type') != 'ASSISTANT':
                 continue
             
-            thinking = item.get('thinking')
-            if not thinking:
-                continue
+            # 收集所有thinking内容（包括thinking字段和tool_call中的thought字段）
+            thinking_texts = []
             
-            stats['total_thinking_blocks'] += 1
-            
-            # 清理用户添加的标签
-            cleaned_thinking = self._clean_user_tags(thinking)
-            
-            # 提取 decision
-            extraction = self.extract(cleaned_thinking, use_llm_validation=use_llm)
-            
-            if extraction:
-                stats['decisions_extracted'] += 1
-                
-                if extraction.llm_validated is not None:
-                    stats['llm_validated'] += 1
-                    if extraction.llm_validated:
-                        stats['llm_confirmed'] += 1
-                    else:
-                        stats['llm_rejected'] += 1
-                
-                results.append({
-                    'index': item['index'],
-                    'created_at': item.get('created_at'),
-                    'thinking_duration_ms': item.get('thinking_duration_ms'),
-                    'segment_type': item.get('segment_type'),
-                    **asdict(extraction)
+            # 1. 顶层thinking字段
+            if item.get('thinking'):
+                thinking_texts.append({
+                    'text': item['thinking'],
+                    'source': 'thinking',
+                    'tool_name': None
                 })
+            
+            # 2. tool_call中的thought字段
+            if item.get('tool_call'):
+                raw_args = item['tool_call'].get('raw_args', {})
+                # raw_args可能是字符串或字典
+                if isinstance(raw_args, dict) and raw_args.get('thought'):
+                    thinking_texts.append({
+                        'text': raw_args['thought'],
+                        'source': 'thought',
+                        'tool_name': item['tool_call'].get('name')
+                    })
+            
+            # 处理每个thinking/thought
+            for thinking_data in thinking_texts:
+                thinking_text = thinking_data['text']
+                
+                if not thinking_text or len(thinking_text.strip()) < 5:
+                    continue
+                
+                stats['total_thinking_blocks'] += 1
+                
+                # 清理用户添加的标签
+                cleaned_thinking = self._clean_user_tags(thinking_text)
+                
+                # 提取 decision
+                extraction = self.extract(cleaned_thinking, use_llm_validation=use_llm)
+                
+                if extraction:
+                    stats['decisions_extracted'] += 1
+                    
+                    if extraction.llm_validated is not None:
+                        stats['llm_validated'] += 1
+                        if extraction.llm_validated:
+                            stats['llm_confirmed'] += 1
+                        else:
+                            stats['llm_rejected'] += 1
+                    
+                    results.append({
+                        'index': item['index'],
+                        'created_at': item.get('created_at'),
+                        'thinking_duration_ms': item.get('thinking_duration_ms'),
+                        'segment_type': item.get('segment_type'),
+                        'source_field': thinking_data['source'],  # 'thinking' or 'thought'
+                        'tool_name': thinking_data['tool_name'],  # MCP工具名称（如果是thought）
+                        **asdict(extraction)
+                    })
         
         output_data = {
             'metadata': {
@@ -575,227 +1022,6 @@ class HybridDecisionExtractor:
             cleaned = re.sub(tag, '', cleaned)
         
         return cleaned.strip()
-
-
-# ================ 以下是 RuleBasedDecisionExtractor 的具体实现 ================
-# 注意：这是重复的类定义，已在上面定义过，建议删除或合并
-
-class RuleBasedDecisionExtractor:
-    """规则提取器实现"""
-    
-    # （使用上面定义的类变量）
-    INTENT_PATTERNS = {
-        'chinese': [
-            r'我需要',
-            r'我应该',
-            r'让我',
-            r'现在让我',
-            r'首先',
-            r'接下来',
-            r'然后',
-        ],
-        'english': [
-            r'I need to',
-            r'I should',
-            r"Let me",
-            r"Let's",
-            r'Now',
-            r'First',
-            r'Next',
-            r'Then',
-        ]
-    }
-    
-    ACTION_PATTERNS = {
-        'chinese': [
-            r'读取|查看|检查',
-            r'搜索|查找',
-            r'修改|更新|改',
-            r'分析|理解',
-            r'创建|新建',
-            r'总结|归纳',
-            r'继续查找',
-        ],
-        'english': [
-            r'read|check|view|examine',
-            r'search|find|look for|grep',
-            r'modify|update|change|edit',
-            r'analyze|understand|figure out',
-            r'create|make|build',
-            r'summarize',
-        ]
-    }
-    
-    CONCRETE_OBJECT_PATTERNS = [
-        r'\w+\.(?:py|lua|cpp|h|hpp|json|md|txt|js|ts)',
-        r'`[^`]+`',
-        r'\w+Manager',
-        r'\w+Controller',
-        r'\w+\(',
-        r'配置表|数据表|映射表',
-        r'config|table|mapping',
-    ]
-    
-    EXCLUSION_PATTERNS = [
-        r'^(好的|OK|嗯|啊)[，。\s]',
-        r'^继续思考[\s。$]',
-        r'^继续分析[\s。$]',
-        r'^继续$',
-    ]
-    
-    def __init__(self):
-        self.intent_regex = self._compile_patterns(self.INTENT_PATTERNS)
-        self.action_regex = self._compile_patterns(self.ACTION_PATTERNS)
-        self.object_regex = re.compile('|'.join(self.CONCRETE_OBJECT_PATTERNS))
-        self.exclusion_regex = re.compile('|'.join(self.EXCLUSION_PATTERNS), re.IGNORECASE)
-    
-    def _compile_patterns(self, pattern_dict: Dict[str, List[str]]) -> re.Pattern:
-        all_patterns = []
-        for patterns in pattern_dict.values():
-            all_patterns.extend(patterns)
-        return re.compile('|'.join(all_patterns), re.IGNORECASE)
-    
-    def extract(self, thinking: str) -> Optional[DecisionExtraction]:
-        if not thinking or len(thinking.strip()) < 5:
-            return None
-        
-        thinking = thinking.strip()
-        
-        # Step 1: 优先尝试提取意图+行动模式
-        candidate_text, analysis_text, source = self._extract_intent_action_pattern(thinking)
-        has_para_break = '\n\n' in thinking
-        
-        # Step 2: 如果没找到意图+行动模式，使用原来的段落/句子逻辑
-        if not candidate_text:
-            if has_para_break:
-                candidate_text, analysis_text = self._extract_last_paragraph(thinking)
-                source = 'last_paragraph'
-            else:
-                candidate_text, analysis_text = self._extract_last_sentence(thinking)
-                source = 'last_sentence'
-        
-        if not candidate_text:
-            return None
-        
-        # 检查排除模式
-        if self.exclusion_regex.search(candidate_text):
-            return None
-        
-        # 计算置信度
-        confidence, matched_patterns = self._calculate_confidence(
-            candidate_text, 
-            thinking,
-            has_para_break
-        )
-        
-        if confidence < 0.3:
-            return None
-        
-        return DecisionExtraction(
-            decision_text=candidate_text,
-            analysis_text=analysis_text,
-            confidence=confidence,
-            matched_patterns=matched_patterns,
-            has_paragraph_break=has_para_break,
-            extraction_source=source
-        )
-    
-    def _extract_intent_action_pattern(self, thinking: str) -> Tuple[Optional[str], str, str]:
-        """
-        优先提取包含"意图动词+行动动词"模式的文本
-        
-        返回: (candidate_text, analysis_text, source)
-        """
-        # 先尝试按段落查找
-        if '\n\n' in thinking:
-            paragraphs = thinking.split('\n\n')
-            paragraphs = [p.strip() for p in paragraphs if p.strip()]
-            
-            # 从后往前查找包含意图+行动的段落
-            for i in range(len(paragraphs) - 1, -1, -1):
-                para = paragraphs[i]
-                if self.intent_regex.search(para) and self.action_regex.search(para):
-                    analysis = '\n\n'.join(paragraphs[:i])
-                    return para, analysis, 'intent_action_paragraph'
-        
-        # 如果段落级别没找到，尝试按句子查找
-        sentences = re.split(r'[。.！!？?]\s*', thinking)
-        sentences = [s.strip() for s in sentences if s.strip()]
-        
-        # 从后往前查找包含意图+行动的句子
-        for i in range(len(sentences) - 1, -1, -1):
-            sent = sentences[i]
-            if self.intent_regex.search(sent) and self.action_regex.search(sent):
-                analysis = '。'.join(sentences[:i])
-                return sent, analysis, 'intent_action_sentence'
-        
-        # 没找到符合条件的
-        return None, "", ""
-    
-    def _extract_last_paragraph(self, thinking: str) -> Tuple[str, str]:
-        paragraphs = thinking.split('\n\n')
-        paragraphs = [p.strip() for p in paragraphs if p.strip()]
-        
-        if not paragraphs:
-            return None, ""
-        
-        return paragraphs[-1], '\n\n'.join(paragraphs[:-1])
-    
-    def _extract_last_sentence(self, thinking: str) -> Tuple[str, str]:
-        sentences = re.split(r'[。.！!？?]\s*', thinking)
-        sentences = [s.strip() for s in sentences if s.strip()]
-        
-        if not sentences:
-            return None, ""
-        
-        return sentences[-1], '。'.join(sentences[:-1])
-    
-    def _calculate_confidence(
-        self, 
-        candidate: str, 
-        full_thinking: str,
-        has_para_break: bool
-    ) -> Tuple[float, List[str]]:
-        confidence = 0.0
-        matched = []
-        
-        # 意图动词
-        if self.intent_regex.search(candidate):
-            confidence += 0.3
-            matched.append('intent_verb')
-        
-        # 行动动词
-        if self.action_regex.search(candidate):
-            confidence += 0.25
-            matched.append('action_verb')
-        
-        # 具体对象
-        if self.object_regex.search(candidate):
-            confidence += 0.2
-            matched.append('concrete_object')
-        
-        # 段落分隔
-        if has_para_break:
-            confidence += 0.1
-            matched.append('paragraph_break')
-        
-        # 简洁性
-        if 10 < len(candidate) < 200:
-            confidence += 0.1
-            matched.append('appropriate_length')
-        
-        # 位置权重
-        position_ratio = (len(full_thinking) - len(candidate)) / len(full_thinking) if full_thinking else 0
-        if position_ratio > 0.6:
-            confidence += 0.05
-            matched.append('end_position')
-        
-        # 组合加分
-        if self.intent_regex.search(candidate) and self.action_regex.search(candidate):
-            confidence += 0.1
-            matched.append('intent_action_combo')
-        
-        return min(confidence, 1.0), matched
 
 
 # ================ 使用示例 ================
@@ -939,4 +1165,3 @@ if __name__ == '__main__':
     
     # 如果想批量处理，取消下面的注释
     # batch_process_traces()
-
