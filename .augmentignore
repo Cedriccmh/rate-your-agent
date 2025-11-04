@@ -1,0 +1,27 @@
+# Add directories or file patterns to ignore during indexing (e.g. foo/ or *.csv)
+
+# Explicitly include docs and examples directories (even if they're in .gitignore)
+!docs/
+!examples/
+
+# Explicitly include cursor trace files (for AI analysis)
+!cursor_trace_*.json
+!cursor_composers_list_*.txt
+
+# Python cache files (usually don't need indexing)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE configuration (usually don't need indexing)
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+

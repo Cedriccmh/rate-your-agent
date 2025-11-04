@@ -40,19 +40,28 @@ print(f"Confidence: {result.confidence:.2f}")
 
 ## 📚 Documentation
 
-All documentation is organized in the `docs/` folder:
+All documentation is organized in the `docs/` folder with clear categorization:
 
-### Start Here
-- **[docs/INDEX.md](docs/INDEX.md)** - Documentation navigation and overview
+### 📖 Start Here
+- **[docs/INDEX.md](docs/INDEX.md)** - Master documentation index and navigation
+- **[docs/DOCUMENTATION_POLICY.md](docs/DOCUMENTATION_POLICY.md)** - Documentation standards and guidelines
 
-### Core Documentation
-- **[docs/DECISION_EXTRACTION_GUIDE.md](docs/DECISION_EXTRACTION_GUIDE.md)** - Complete user guide
-- **[docs/QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md)** - One-page quick reference
-- **[docs/DECISION_EXTRACTION_RULES.md](docs/DECISION_EXTRACTION_RULES.md)** - Detailed extraction rules
+### 📘 Core Documentation (`docs/core/`)
+- **[DECISION_EXTRACTION_GUIDE.md](docs/core/DECISION_EXTRACTION_GUIDE.md)** - Complete user guide
+- **[QUICK_REFERENCE.md](docs/core/QUICK_REFERENCE.md)** - One-page quick reference
+- **[DECISION_EXTRACTION_RULES.md](docs/core/DECISION_EXTRACTION_RULES.md)** - Detailed extraction rules
 
-### Development & Testing
-- **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)** - Test results and performance analysis
-- **[docs/IMPROVEMENTS_LOG.md](docs/IMPROVEMENTS_LOG.md)** - Change history and improvements
+### 🎨 Design Documentation (`docs/design/`)
+- **[AGENT_SCORING_DESIGN.md](docs/design/AGENT_SCORING_DESIGN.md)** - Agent scoring system design
+- **[PRDA_IMPLEMENTATION_SUMMARY.md](docs/design/PRDA_IMPLEMENTATION_SUMMARY.md)** - PRDA framework implementation
+
+### 📊 Current Reports (`docs/reports/`)
+- **[FINAL_V4.1_OPTIMIZATION_REPORT.md](docs/reports/FINAL_V4.1_OPTIMIZATION_REPORT.md)** - Latest optimization report
+- **[TEST_RESULTS.md](docs/reports/TEST_RESULTS.md)** - Test results and performance analysis
+- **[IMPROVEMENTS_LOG.md](docs/reports/IMPROVEMENTS_LOG.md)** - Change history and improvements
+
+### 🛠️ Scripts & Tools
+- **[docs/SCRIPTS_INDEX.md](docs/SCRIPTS_INDEX.md)** - Complete scripts reference and usage guide
 
 ---
 
@@ -61,21 +70,42 @@ All documentation is organized in the `docs/` folder:
 ```
 rate-your-agent/
 ├── decision_extractor.py          # Core extraction engine
+├── decision_extractor_config.py   # Extraction patterns and config
+├── prda_extractor.py              # PRDA segmentation engine
+├── prda_analyzer.py               # PRDA analysis and insights
+├── prda_visualizer.py             # PRDA HTML report generator
+├── agent_scorer.py                # Agent scoring system
+├── agent_scorer_config.py         # Scoring configuration
 ├── scripts/                       # Reusable utility scripts
 │   ├── export_cursor_history.py   # Export Cursor traces
-│   └── analyze_patterns.py        # Pattern analysis tool
+│   ├── analyze_patterns.py        # Pattern analysis tool
+│   ├── analyze_missed_decisions.py # False negative analysis
+│   └── archive/                   # Deprecated scripts
 ├── tests/                         # Test scripts
 │   ├── test_decision_extraction.py # Unit tests
-│   └── test_all_traces.py         # Comprehensive tests
+│   ├── test_all_traces.py         # Comprehensive tests
+│   ├── test_prda_cycle_separation.py # PRDA cycle tests
+│   └── test_agent_scoring.py      # Scoring tests
 ├── docs/                          # Centralized documentation
-│   ├── INDEX.md                   # Documentation index
+│   ├── INDEX.md                   # Master documentation index
 │   ├── SCRIPTS_INDEX.md           # Scripts reference
-│   ├── DECISION_EXTRACTION_GUIDE.md
-│   ├── DECISION_EXTRACTION_RULES.md
-│   ├── QUICK_REFERENCE.md
-│   ├── TEST_RESULTS.md
-│   └── IMPROVEMENTS_LOG.md
-└── examples/                      # Sample trace files
+│   ├── DOCUMENTATION_POLICY.md    # Documentation standards
+│   ├── core/                      # Core user guides
+│   │   ├── DECISION_EXTRACTION_GUIDE.md
+│   │   ├── DECISION_EXTRACTION_RULES.md
+│   │   └── QUICK_REFERENCE.md
+│   ├── design/                    # Design documents
+│   │   ├── AGENT_SCORING_DESIGN.md
+│   │   ├── PRDA_IMPLEMENTATION_SUMMARY.md
+│   │   └── PRDA_CYCLE_MERGE_BUG_FIX.md
+│   ├── reports/                   # Current version reports
+│   │   ├── FINAL_V4.1_OPTIMIZATION_REPORT.md
+│   │   ├── TEST_RESULTS.md
+│   │   └── IMPROVEMENTS_LOG.md
+│   └── archive/                   # Historical documents
+│       ├── optimization/          # Old optimization reports
+│       └── analysis/              # Old analysis reports
+└── examples/                      # Sample trace files (69 files)
 ```
 
 ---
@@ -88,6 +118,13 @@ The main extraction engine that identifies decision points using:
 - Confidence penalty system for low-quality candidates
 - Optional LLM validation for uncertain cases
 
+### Agent Scorer (`agent_scorer.py`) 🆕
+Quantitative scoring system for AI agent performance:
+- **5 evaluation dimensions**: Decision Quality (30%), Execution Efficiency (25%), Problem Understanding (20%), Code Quality (15%), Task Completion (10%)
+- **Hybrid approach**: Fast programmatic rules + optional LLM calibration
+- **Grade system**: S/A/B/C/D grades (90+/80+/70+/60+/0+)
+- **Batch processing**: Score multiple traces and generate comparative reports
+
 ### Utility Scripts (`scripts/`)
 - `export_cursor_history.py` - Export Cursor conversation history to JSON
 - `analyze_patterns.py` - Pattern frequency analysis tool
@@ -95,6 +132,7 @@ The main extraction engine that identifies decision points using:
 ### Test Suite (`tests/`)
 - `test_decision_extraction.py` - Unit tests for core functionality
 - `test_all_traces.py` - Batch testing across multiple trace files
+- `test_agent_scoring.py` - Agent scoring system tests 🆕
 
 **See [docs/SCRIPTS_INDEX.md](docs/SCRIPTS_INDEX.md) for detailed script documentation**
 
@@ -111,7 +149,7 @@ The main extraction engine that identifies decision points using:
 - **False Negatives**: 2.9% - **-5.1%** ⬇️
 - **LLM Validation Need**: Only 5.5% low-confidence extractions
 
-**See [docs/PERFORMANCE_COMPARISON.md](docs/PERFORMANCE_COMPARISON.md) for detailed analysis**
+**See [docs/reports/PERFORMANCE_COMPARISON.md](docs/reports/PERFORMANCE_COMPARISON.md) for detailed analysis**
 
 ---
 
@@ -141,6 +179,23 @@ results = extractor.process_trace_file(
 )
 ```
 
+### Agent Scoring 🆕
+```python
+from agent_scorer import HybridScorer
+
+# Score a single trace
+scorer = HybridScorer()
+score = scorer.score_trace_file('cursor_trace.json')
+
+print(f"Total Score: {score.total_score:.1f}/100")
+print(f"Grade: {score.grade}")
+
+# Batch scoring
+trace_files = ['trace1.json', 'trace2.json', 'trace3.json']
+report = scorer.batch_score(trace_files)
+print(f"Average Score: {report['summary']['average_score']:.1f}")
+```
+
 ---
 
 ## 📖 Learn More
@@ -154,10 +209,12 @@ For detailed usage instructions, pattern documentation, and tuning guides, see:
 ## 🤝 Contributing
 
 This is a research and analysis project. To contribute:
-1. Review the documentation in `docs/`
-2. Run the test suite: `python test_decision_extraction.py`
-3. Add new patterns or improve existing ones in `decision_extractor.py`
-4. Document changes in `docs/IMPROVEMENTS_LOG.md`
+1. Review [docs/DOCUMENTATION_POLICY.md](docs/DOCUMENTATION_POLICY.md) for standards
+2. Review the documentation in `docs/` (start with [docs/INDEX.md](docs/INDEX.md))
+3. Run the test suite: `python tests/test_decision_extraction.py`
+4. Add new patterns or improve existing ones in `decision_extractor_config.py`
+5. Document changes in [docs/reports/IMPROVEMENTS_LOG.md](docs/reports/IMPROVEMENTS_LOG.md)
+6. Update relevant documentation and index files
 
 ---
 
@@ -174,7 +231,23 @@ See [LICENSE](LICENSE) file for details.
 
 ---
 
-**Version**: 2.0 (Penalty System)  
-**Last Updated**: 2025-11-03  
+**Version**: 4.1 (PRDA + Scoring System)
+**Last Updated**: 2025-11-04
 **Status**: Production Ready ✅
+
+---
+
+## 📋 Recent Updates
+
+**2025-11-04**:
+- ✅ Reorganized documentation structure (see [DOCUMENTATION_CLEANUP_REPORT.md](DOCUMENTATION_CLEANUP_REPORT.md))
+- ✅ Created formal [Documentation Policy](docs/DOCUMENTATION_POLICY.md)
+- ✅ Implemented PRDA (Perception-Reasoning-Decision-Action) analysis framework
+- ✅ Fixed PRDA cycle merge bug (+171% cycle accuracy)
+- ✅ Added comprehensive test coverage for PRDA cycle separation
+
+**2025-11-03**:
+- ✅ V4.1 optimization: -84% false negatives (49.3% → 8%)
+- ✅ Dual field support: thinking + thought (+89 decisions)
+- ✅ Config file refactoring for better maintainability
 
